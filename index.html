@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Interval Timer</title>
+<meta name="theme-color" content="#0f1115" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Intervals" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="manifest" href="manifest.json" />
+<style>
+:root{
+  --bg:#0f1115;
+  --panel:#181b21;
+  --panel2:#20242c;
+  --text:#f4f5f7;
+  --muted:#9aa1ab;
+  --accent:#4f8dfd;
+  --work:#e8543f;
+  --rest:#2fa365;
+  --prepare:#e0a94a;
+  --danger:#e8543f;
+  --radius:18px;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;
+  overflow:hidden;
+  position:fixed;
+  inset:0;
+}
+#app{
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.screen{
+  flex:1;
+  display:none;
+  flex-direction:column;
+  min-height:0;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+}
+.screen.active{display:flex;}
+
+/* Top bar */
+.topbar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:14px 18px 6px;
+  flex-shrink:0;
+}
+.topbar h1{font-size:20px; margin:0; font-weight:700;}
+.iconbtn{
+  background:var(--panel);
+  border:none;
+  color:var(--text);
+  width:40px;height:40px;
+  border-radius:12px;
+  font-size:18px;
+  display:flex;align-items:center;justify-content:center;
+}
+.iconbtn:active{background:var(--panel2);}
+
+/* Setup screen */
+.setup-body{padding:8px 18px 100px; flex:1;}
+.field-group{
+  background:var(--panel);
+  border-radius:var(--radius);
+  margin-bottom:14px;
+  overflow:hidden;
+}
+.field{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:14px 16px;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+}
+.field:last-child{border-bottom:none;}
+.field label{font-size:16px;}
+.field .sub{font-size:12px; color:var(--muted); display:block; margin-top:2px;}
+.stepper{display:flex; align-items:center; gap:14px;}
+.stepper button{
+  width:34px;height:34px;
+  border-radius:10px;
+  border:none;
+  background:var(--panel2);
+  color:var(--text);
+  font-size:18px;
+  line-height:1;
+}
+.stepper button:active{background:var(--accent);}
+.stepper .val{min-width:64px; text-align:center; font-variant-numeric:tabular-nums; font-size:16px; font-weight:600;}
+.toggle{
+  width:50px;height:30px;border-radius:20px;background:var(--panel2);position:relative;border:none;
+}
+.toggle.on{background:var(--accent);}
+.toggle .knob{
+  position:absolute; top:3px; left:3px; width:24px;height:24px;border-radius:50%;background:#fff;
+  transition:left .15s ease;
+}
+.toggle.on .knob{left:23px;}
+
+.start-bar{
+  position:absolute; left:0; right:0; bottom:0;
+  padding:14px 18px calc(14px + env(safe-area-inset-bottom));
+  background:linear-gradient(to top, var(--bg) 60%, transparent);
+}
+.big-btn{
+  width:100%;
+  padding:16px;
+  border:none;
+  border-radius:16px;
+  background:var(--accent);
+  color:#fff;
+  font-size:18px;
+  font-weight:700;
+}
+.big-btn:active{opacity:0.85;}
+.big-btn.ghost{background:var(--panel);}
+
+/* Timer screen */
+#timer-screen{position:relative;}
+.timer-phase-bg{
+  position:absolute; inset:0; z-index:0;
+  transition:background-color .4s ease;
+  background:var(--bg);
+}
+.timer-content{
+  position:relative; z-index:1;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:space-between;
+  padding:20px 18px calc(24px + env(safe-area-inset-bottom));
+}
+.timer-top{width:100%; display:flex; justify-content:space-between; align-items:center;}
+.timer-top .close{
+  background:rgba(255,255,255,0.12); border:none; color:#fff;
+  width:36px;height:36px;border-radius:50%; font-size:16px;
+}
+.timer-meta{text-align:center;}
+.timer-meta .phase-label{font-size:15px; text-transform:uppercase; letter-spacing:2px; opacity:0.85; font-weight:700;}
+.timer-meta .round-label{font-size:13px; opacity:0.7; margin-top:4px;}
+
+.ring-wrap{position:relative; width:min(72vw,300px); height:min(72vw,300px); display:flex; align-items:center; justify-content:center;}
+.ring-wrap svg{width:100%; height:100%; transform:rotate(-90deg);}
+.ring-bg{fill:none; stroke:rgba(255,255,255,0.15); stroke-width:10;}
+.ring-fg{fill:none; stroke:#fff; stroke-width:10; stroke-linecap:round; transition:stroke-dashoffset .25s linear;}
+.time-display{position:absolute; font-size:64px; font-weight:800; font-variant-numeric:tabular-nums;}
+
+.timer-controls{display:flex; gap:16px; width:100%; align-items:center; justify-content:center;}
+.round-btn{
+  width:64px;height:64px;border-radius:50%;
+  border:none; background:rgba(255,255,255,0.15); color:#fff; font-size:20px;
+}
+.round-btn.primary{
+  width:78px;height:78px; background:#fff; color:#111; font-size:26px;
+}
+.round-btn:active{opacity:0.8;}
+
+.next-up{font-size:13px; opacity:0.75; text-align:center;}
+
+/* Done screen bits reuse timer screen */
+.done-icon{font-size:56px;}
+
+/* History screen */
+.history-list{padding:8px 18px 24px; flex:1;}
+.history-empty{color:var(--muted); text-align:center; margin-top:60px; font-size:14px; line-height:1.6;}
+.history-item{
+  background:var(--panel);
+  border-radius:16px;
+  padding:14px 16px;
+  margin-bottom:10px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+.history-item .h-left{display:flex; flex-direction:column; gap:4px;}
+.history-item .h-title{font-size:15px; font-weight:600;}
+.history-item .h-sub{font-size:12px; color:var(--muted);}
+.history-item .h-actions{display:flex; gap:8px;}
+.history-item button{
+  border:none; background:var(--panel2); color:var(--text);
+  padding:8px 12px; border-radius:10px; font-size:13px; font-weight:600;
+}
+.history-item button.danger{color:var(--danger);}
+
+.tabbar{
+  display:flex; flex-shrink:0;
+  border-top:1px solid rgba(255,255,255,0.08);
+  padding-bottom:env(safe-area-inset-bottom);
+  background:var(--bg);
+}
+.tabbar button{
+  flex:1; background:none; border:none; color:var(--muted);
+  padding:10px 0 8px; font-size:12px; display:flex; flex-direction:column; align-items:center; gap:4px;
+}
+.tabbar button .ti{font-size:20px;}
+.tabbar button.active{color:var(--accent);}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- SETUP SCREEN -->
+  <section id="setup-screen" class="screen active" style="position:relative;">
+    <div class="topbar">
+      <h1 id="setup-title">Interval Timer</h1>
+      <button class="iconbtn" id="reset-defaults-btn" title="Reset to defaults">&#8635;</button>
+    </div>
+    <div class="setup-body" id="setup-body"></div>
+    <div class="start-bar">
+      <button class="big-btn" id="start-btn">Start Workout</button>
+    </div>
+  </section>
+
+  <!-- TIMER SCREEN -->
+  <section id="timer-screen" class="screen">
+    <div class="timer-phase-bg" id="phase-bg"></div>
+    <div class="timer-content">
+      <div class="timer-top">
+        <button class="close" id="timer-close-btn">&times;</button>
+        <div class="timer-meta">
+          <div class="phase-label" id="phase-label">PREPARE</div>
+          <div class="round-label" id="round-label">Round 1 / 8</div>
+        </div>
+        <button class="close" id="timer-sound-btn">&#128266;</button>
+      </div>
+
+      <div class="ring-wrap">
+        <svg viewBox="0 0 200 200">
+          <circle class="ring-bg" cx="100" cy="100" r="90"></circle>
+          <circle class="ring-fg" id="ring-fg" cx="100" cy="100" r="90"></circle>
+        </svg>
+        <div class="time-display" id="time-display">10</div>
+      </div>
+
+      <div style="width:100%; display:flex; flex-direction:column; align-items:center; gap:18px;">
+        <div class="next-up" id="next-up">Next: Work</div>
+        <div class="timer-controls">
+          <button class="round-btn" id="restart-btn">&#8634;</button>
+          <button class="round-btn primary" id="pause-btn">&#10074;&#10074;</button>
+          <button class="round-btn" id="skip-btn">&#9197;</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTORY SCREEN -->
+  <section id="history-screen" class="screen">
+    <div class="topbar">
+      <h1>History</h1>
+    </div>
+    <div class="history-list" id="history-list"></div>
+  </section>
+
+  <!-- TAB BAR -->
+  <nav class="tabbar">
+    <button data-tab="setup-screen" class="tab-btn active">
+      <span class="ti">&#9201;</span>Timer
+    </button>
+    <button data-tab="history-screen" class="tab-btn">
+      <span class="ti">&#128337;</span>History
+    </button>
+  </nav>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
